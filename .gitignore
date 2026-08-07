@@ -1,0 +1,10 @@
+# Lokale Claude Code-instellingen (niet delen)
+.claude/
+
+# Systeembestanden
+Thumbs.db
+.DS_Store
+
+# Editor
+.vscode/
+.idea/

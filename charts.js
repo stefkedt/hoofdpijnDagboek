@@ -1,0 +1,139 @@
+/* ============================================================
+   charts.js — grafieken met Chart.js
+   ------------------------------------------------------------
+   Twee grafieken op het overzichtsscherm:
+     1) Lijngrafiek: hoofdpijnscore VM / NM / Avond per dag
+     2) Staafdiagram: aantal medicatie-innames per dag
+
+   Alle functies staan onder het globale object `Charts`.
+   ============================================================ */
+
+const Charts = (function () {
+  'use strict';
+
+  // We bewaren de Chart-instanties zodat we ze kunnen vernietigen
+  // voor we opnieuw tekenen (anders stapelen ze op elkaar).
+  let painChart = null;
+  let medChart = null;
+
+  // Lees een CSS-kleur uit de huidige thema-variabelen.
+  function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  // Bouw voor een maand een array met daglabels (1..laatste dag).
+  function dayLabels(year, month) {
+    const days = new Date(year, month + 1, 0).getDate();
+    const labels = [];
+    for (let d = 1; d <= days; d++) labels.push(String(d));
+    return labels;
+  }
+
+  // Zet dagrecords om in per-dag arrays (index 0 = dag 1).
+  function buildSeries(year, month, entries) {
+    const days = new Date(year, month + 1, 0).getDate();
+    const morning = new Array(days).fill(null);
+    const afternoon = new Array(days).fill(null);
+    const evening = new Array(days).fill(null);
+    const medCount = new Array(days).fill(0);
+
+    entries.forEach(function (e) {
+      const day = parseInt(e.date.slice(8, 10), 10);
+      const i = day - 1;
+      if (i < 0 || i >= days) return;
+      morning[i] = e.pain.morning;
+      afternoon[i] = e.pain.afternoon;
+      evening[i] = e.pain.evening;
+      medCount[i] = Array.isArray(e.medication) ? e.medication.length : 0;
+    });
+    return { morning, afternoon, evening, medCount };
+  }
+
+  // Gemeenschappelijke opties (assen 0–10, thema-kleuren).
+  function baseOptions(max) {
+    const grid = cssVar('--border');
+    const text = cssVar('--text-muted');
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: cssVar('--text') } },
+        tooltip: { enabled: true }
+      },
+      scales: {
+        x: { ticks: { color: text }, grid: { color: grid } },
+        y: {
+          beginAtZero: true,
+          max: max,
+          ticks: { color: text, stepSize: max === 10 ? 2 : 1 },
+          grid: { color: grid }
+        }
+      }
+    };
+  }
+
+  /* ---------- Grafiek 1: hoofdpijnscores ---------- */
+  function renderPain(canvasId, year, month, entries) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || typeof Chart === 'undefined') return;
+    const labels = dayLabels(year, month);
+    const s = buildSeries(year, month, entries);
+
+    if (painChart) painChart.destroy();
+    painChart = new Chart(canvas.getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [
+          { label: 'VM', data: s.morning, borderColor: cssVar('--sev-ok'),
+            backgroundColor: cssVar('--sev-ok'), tension: .3, spanGaps: true, pointRadius: 3 },
+          { label: 'NM', data: s.afternoon, borderColor: cssVar('--sev-mid'),
+            backgroundColor: cssVar('--sev-mid'), tension: .3, spanGaps: true, pointRadius: 3 },
+          { label: 'Avond/Nacht', data: s.evening, borderColor: cssVar('--sev-high'),
+            backgroundColor: cssVar('--sev-high'), tension: .3, spanGaps: true, pointRadius: 3 }
+        ]
+      },
+      options: baseOptions(10)
+    });
+  }
+
+  /* ---------- Grafiek 2: medicatie-innames ---------- */
+  function renderMedication(canvasId, year, month, entries) {
+    const canvas = document.getElementById(canvasId);
+    if (!canvas || typeof Chart === 'undefined') return;
+    const labels = dayLabels(year, month);
+    const s = buildSeries(year, month, entries);
+    const maxMed = Math.max(3, ...s.medCount); // schaal minstens tot 3
+
+    if (medChart) medChart.destroy();
+    medChart = new Chart(canvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [{
+          label: 'Innames',
+          data: s.medCount,
+          backgroundColor: cssVar('--teal'),
+          borderRadius: 4,
+          maxBarThickness: 18
+        }]
+      },
+      options: baseOptions(maxMed)
+    });
+  }
+
+  // Beide grafieken opnieuw tekenen.
+  function renderAll(year, month, entries) {
+    renderPain('chart-pain', year, month, entries);
+    renderMedication('chart-med', year, month, entries);
+  }
+
+  // Grafieken vernietigen (bv. wanneer we van scherm wisselen).
+  function destroy() {
+    if (painChart) { painChart.destroy(); painChart = null; }
+    if (medChart) { medChart.destroy(); medChart = null; }
+  }
+
+  return { renderAll, renderPain, renderMedication, destroy, buildSeries };
+})();

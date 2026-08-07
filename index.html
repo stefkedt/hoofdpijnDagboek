@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>HoofdpijnDagboek</title>
+
+  <!-- PWA / mobiel -->
+  <meta name="description" content="Eenvoudig offline hoofdpijndagboek. Alle gegevens blijven lokaal." />
+  <meta name="theme-color" content="#0d9488" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
+  <link rel="manifest" href="manifest.json" />
+
+  <!-- iOS ("Voeg toe aan beginscherm") -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Hoofdpijn" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ======================= KOP ======================= -->
+  <header class="app-header">
+    <h1 class="app-title">
+      <span class="logo-dot" aria-hidden="true"></span>
+      HoofdpijnDagboek
+    </h1>
+  </header>
+
+  <!-- ======================= SCHERMEN ======================= -->
+  <main id="views">
+
+    <!-- ---------- SCHERM 1: NIEUWE INGAVE ---------- -->
+    <section id="view-ingave" class="view is-active" aria-label="Nieuwe ingave">
+
+      <!-- Datumkiezer blijft bovenaan plakken -->
+      <div class="date-bar">
+        <label for="entry-date" class="date-label">Datum</label>
+        <div class="date-controls">
+          <button type="button" id="date-prev" class="icon-btn" aria-label="Vorige dag">‹</button>
+          <input type="date" id="entry-date" class="date-input" />
+          <button type="button" id="date-next" class="icon-btn" aria-label="Volgende dag">›</button>
+        </div>
+        <button type="button" id="date-today" class="chip-btn">Vandaag</button>
+      </div>
+
+      <form id="entry-form" class="scroll-area">
+
+        <!-- Hoofdpijnsliders -->
+        <fieldset class="card">
+          <legend>Ernst hoofdpijn (0–10)</legend>
+          <div class="slider-row" data-slider="pain.morning">
+            <div class="slider-head">
+              <span class="slider-label">VM (voormiddag)</span>
+              <span class="slider-value badge">0</span>
+            </div>
+            <input type="range" min="0" max="10" step="1" value="0" class="slider" />
+          </div>
+          <div class="slider-row" data-slider="pain.afternoon">
+            <div class="slider-head">
+              <span class="slider-label">NM (namiddag)</span>
+              <span class="slider-value badge">0</span>
+            </div>
+            <input type="range" min="0" max="10" step="1" value="0" class="slider" />
+          </div>
+          <div class="slider-row" data-slider="pain.evening">
+            <div class="slider-head">
+              <span class="slider-label">Avond / Nacht</span>
+              <span class="slider-value badge">0</span>
+            </div>
+            <input type="range" min="0" max="10" step="1" value="0" class="slider" />
+          </div>
+        </fieldset>
+
+        <!-- Symptomen (ja/nee) -->
+        <fieldset class="card">
+          <legend>Symptomen (ja / nee)</legend>
+          <div class="row switch-row">
+            <span class="field-label">Gevoeligheid voor licht</span>
+            <label class="switch">
+              <input type="checkbox" id="symptom-light" />
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+            </label>
+          </div>
+          <div class="row switch-row">
+            <span class="field-label">Gevoeligheid voor geluid</span>
+            <label class="switch">
+              <input type="checkbox" id="symptom-sound" />
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+            </label>
+          </div>
+          <div class="row switch-row">
+            <span class="field-label">Draaierigheid</span>
+            <label class="switch">
+              <input type="checkbox" id="symptom-dizziness" />
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+            </label>
+          </div>
+          <div class="row switch-row">
+            <span class="field-label">Misselijkheid</span>
+            <label class="switch">
+              <input type="checkbox" id="symptom-nausea" />
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+            </label>
+          </div>
+        </fieldset>
+
+        <!-- Medicatie -->
+        <fieldset class="card">
+          <legend>Medicatie (max. 5)</legend>
+          <div id="medication-list" class="med-list"><!-- rijen via JS --></div>
+          <button type="button" id="add-medication" class="add-btn">+ Medicatie toevoegen</button>
+        </fieldset>
+
+        <!-- Triggers -->
+        <fieldset class="card">
+          <legend>Triggers</legend>
+          <div class="row switch-row">
+            <span class="field-label">Menstruatie</span>
+            <label class="switch">
+              <input type="checkbox" id="trigger-menstruation" />
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+            </label>
+          </div>
+          <div class="row">
+            <label class="field-label" for="trigger-alcohol">Alcohol (aantal eenheden)</label>
+            <div class="stepper">
+              <button type="button" class="icon-btn" data-step="alcohol" data-dir="-1" aria-label="Minder">−</button>
+              <input type="number" id="trigger-alcohol" min="0" step="1" value="0" inputmode="numeric" />
+              <button type="button" class="icon-btn" data-step="alcohol" data-dir="1" aria-label="Meer">+</button>
+            </div>
+          </div>
+          <div class="row">
+            <label class="field-label" for="trigger-extra1" id="label-extra1">Extra trigger 1</label>
+            <input type="text" id="trigger-extra1" class="text-input" placeholder="…" />
+          </div>
+          <div class="row">
+            <label class="field-label" for="trigger-extra2" id="label-extra2">Extra trigger 2</label>
+            <input type="text" id="trigger-extra2" class="text-input" placeholder="…" />
+          </div>
+        </fieldset>
+
+        <!-- Notities -->
+        <fieldset class="card">
+          <legend>Notities</legend>
+          <textarea id="entry-notes" class="text-area" rows="4" placeholder="Vrije opmerkingen…"></textarea>
+        </fieldset>
+
+        <div class="save-bar">
+          <button type="submit" id="save-entry" class="primary-btn">Opslaan</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ---------- SCHERM 2: OVERZICHT ---------- -->
+    <section id="view-overzicht" class="view" aria-label="Overzicht">
+      <div class="scroll-area">
+        <div class="month-nav">
+          <button type="button" id="month-prev" class="icon-btn" aria-label="Vorige maand">‹</button>
+          <h2 id="month-title">Maand</h2>
+          <button type="button" id="month-next" class="icon-btn" aria-label="Volgende maand">›</button>
+        </div>
+
+        <!-- Maandsamenvatting -->
+        <div class="card">
+          <h3>Samenvatting van de maand</h3>
+          <div id="summary" class="summary-grid"><!-- via JS --></div>
+        </div>
+
+        <!-- Kalender -->
+        <div class="card">
+          <h3>Kalender</h3>
+          <div class="cal-weekdays">
+            <span>Ma</span><span>Di</span><span>Wo</span><span>Do</span><span>Vr</span><span>Za</span><span>Zo</span>
+          </div>
+          <div id="calendar" class="calendar"><!-- via JS --></div>
+          <div class="legend">
+            <span class="legend-item"><i class="dot ok"></i>0–3</span>
+            <span class="legend-item"><i class="dot mid"></i>4–6</span>
+            <span class="legend-item"><i class="dot high"></i>7–10</span>
+            <span class="legend-item"><i class="pill-ico">💊</i>medicatie</span>
+          </div>
+        </div>
+
+        <!-- Grafiek 1: hoofdpijnscores -->
+        <div class="card">
+          <h3>Hoofdpijnscores per dag</h3>
+          <div class="chart-wrap"><canvas id="chart-pain"></canvas></div>
+        </div>
+
+        <!-- Grafiek 2: medicatie-innames -->
+        <div class="card">
+          <h3>Medicatie-innames per dag</h3>
+          <div class="chart-wrap"><canvas id="chart-med"></canvas></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ---------- SCHERM 3: INSTELLINGEN ---------- -->
+    <section id="view-instellingen" class="view" aria-label="Instellingen">
+      <form id="settings-form" class="scroll-area">
+        <fieldset class="card">
+          <legend>Persoonlijke gegevens</legend>
+          <div class="row">
+            <label class="field-label" for="set-name">Naam</label>
+            <input type="text" id="set-name" class="text-input" placeholder="Je naam" />
+          </div>
+          <div class="row">
+            <label class="field-label" for="set-extra1">Label extra trigger 1</label>
+            <input type="text" id="set-extra1" class="text-input" placeholder="bv. Stress" />
+          </div>
+          <div class="row">
+            <label class="field-label" for="set-extra2">Label extra trigger 2</label>
+            <input type="text" id="set-extra2" class="text-input" placeholder="bv. Slecht geslapen" />
+          </div>
+        </fieldset>
+
+        <fieldset class="card">
+          <legend>Medicaties beheren (5 vaste soorten)</legend>
+          <div class="row"><label class="field-label" for="set-med1">Medicatie 1</label>
+            <input type="text" id="set-med1" class="text-input" placeholder="bv. Sumatriptan" /></div>
+          <div class="row"><label class="field-label" for="set-med2">Medicatie 2</label>
+            <input type="text" id="set-med2" class="text-input" placeholder="bv. Paracetamol" /></div>
+          <div class="row"><label class="field-label" for="set-med3">Medicatie 3</label>
+            <input type="text" id="set-med3" class="text-input" placeholder="bv. Ibuprofen" /></div>
+          <div class="row"><label class="field-label" for="set-med4">Medicatie 4</label>
+            <input type="text" id="set-med4" class="text-input" placeholder="bv. Naproxen" /></div>
+          <div class="row"><label class="field-label" for="set-med5">Medicatie 5</label>
+            <input type="text" id="set-med5" class="text-input" placeholder="bv. Domperidon" /></div>
+        </fieldset>
+
+        <div class="save-bar">
+          <button type="submit" id="save-settings" class="primary-btn">Instellingen opslaan</button>
+        </div>
+
+        <fieldset class="card danger-zone">
+          <legend>Gegevensbeheer</legend>
+          <p class="hint">Je gegevens staan alleen op dit toestel. Maak een back-up voor je overstapt naar een ander toestel.</p>
+          <div class="btn-grid">
+            <button type="button" id="export-json" class="secondary-btn">Back-up (JSON)</button>
+            <button type="button" id="import-json" class="secondary-btn">Herstel back-up</button>
+            <input type="file" id="import-file" accept="application/json" hidden />
+          </div>
+        </fieldset>
+      </form>
+    </section>
+
+    <!-- ---------- SCHERM 4: EXPORT ---------- -->
+    <section id="view-export" class="view" aria-label="Export">
+      <div class="scroll-area">
+        <fieldset class="card">
+          <legend>PDF-export</legend>
+          <p class="hint">Kies een maand en jaar en exporteer een verzorgd overzicht als PDF.</p>
+          <div class="row">
+            <label class="field-label" for="export-month">Maand</label>
+            <select id="export-month" class="select-input"></select>
+          </div>
+          <div class="row">
+            <label class="field-label" for="export-year">Jaar</label>
+            <select id="export-year" class="select-input"></select>
+          </div>
+          <button type="button" id="do-export" class="primary-btn full">Exporteer PDF</button>
+        </fieldset>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================= TABBALK ======================= -->
+  <nav class="tabbar" aria-label="Hoofdnavigatie">
+    <button class="tab is-active" data-view="ingave">
+      <span class="tab-ico">✎</span><span class="tab-txt">Ingave</span>
+    </button>
+    <button class="tab" data-view="overzicht">
+      <span class="tab-ico">▦</span><span class="tab-txt">Overzicht</span>
+    </button>
+    <button class="tab" data-view="instellingen">
+      <span class="tab-ico">⚙</span><span class="tab-txt">Instellingen</span>
+    </button>
+    <button class="tab" data-view="export">
+      <span class="tab-ico">⇩</span><span class="tab-txt">Export</span>
+    </button>
+  </nav>
+
+  <!-- Korte bevestiging (toast) -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <!-- ======================= SCRIPTS ======================= -->
+  <!-- Externe libraries (lokaal opgeslagen zodat de app offline werkt) -->
+  <script src="lib/chart.umd.min.js"></script>
+  <script src="lib/jspdf.umd.min.js"></script>
+  <script src="lib/jspdf.plugin.autotable.min.js"></script>
+
+  <!-- Eigen modules -->
+  <script src="storage.js"></script>
+  <script src="charts.js"></script>
+  <script src="pdf.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
