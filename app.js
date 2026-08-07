@@ -583,9 +583,32 @@
     setDate(currentDate);      // laadt formulier + labels
     fillExportSelectors();
     showView('ingave');
+    requestPersistentStorage();
   }
 
   init();
+
+  /* ==========================================================
+     7b. Persistente opslag aanvragen
+     ------------------------------------------------------------
+     Standaard mag een browser lokale opslag automatisch wissen als
+     er plaatsgebrek is. Met deze aanvraag beloven browsers je
+     gegevens NIET meer vanzelf te verwijderen — enkel de gebruiker
+     kan ze dan nog wissen (via "sitegegevens wissen" of de app
+     verwijderen). De browser beslist zelf of hij het toekent
+     (o.a. op basis van of de app geïnstalleerd is en hoe vaak je
+     ze gebruikt); het is dus een extra beveiliging, geen garantie.
+     ========================================================== */
+  function requestPersistentStorage() {
+    if (!navigator.storage || !navigator.storage.persist) return;
+    // Eerst kijken of het al toegekend is, om niet onnodig te vragen.
+    navigator.storage.persisted().then(function (already) {
+      if (already) return;
+      navigator.storage.persist().then(function (granted) {
+        console.log('Persistente opslag ' + (granted ? 'toegekend ✓' : 'nog niet toegekend (wordt toegekend na installeren/gebruik)'));
+      });
+    }).catch(function () { /* stil negeren */ });
+  }
 
   /* ==========================================================
      8. Service worker registreren (offline werking)
