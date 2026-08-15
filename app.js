@@ -46,6 +46,11 @@
   /* Deze variabelen onthouden welke datum/maand actief is. */
   let currentDate = todayISO();                 // scherm 1
   let overviewYear, overviewMonth;              // scherm 2 (wordt hieronder gezet)
+
+  /* Autosave: onthoudt de wachtende bewaar-timer en of we net het
+     formulier aan het (her)laden zijn (dan NIET automatisch bewaren). */
+  let autoSaveTimer = null;
+  let isLoading = false;
   (function initOverviewMonth() {
     const now = new Date();
     overviewYear = now.getFullYear();
@@ -143,6 +148,7 @@
     del.addEventListener('click', function () {
       row.remove();
       refreshAddMedState();
+      scheduleAutoSave();          // verwijderen is ook een wijziging
     });
 
     row.appendChild(select);
@@ -176,6 +182,7 @@
       v += parseInt(btn.dataset.dir, 10);
       if (v < 0) v = 0;              // validatie: niet negatief
       field.value = v;
+      scheduleAutoSave();            // knop wijzigt de waarde zonder 'input'-event
     });
   });
   // Ook bij handmatig typen niet-negatief afdwingen.
@@ -262,12 +269,73 @@
     };
   }
 
+  /* ==========================================================
+     2b. Autosave — automatisch bewaren tijdens het invullen
+     ------------------------------------------------------------
+     We wachten telkens even (debounce) na de laatste wijziging en
+     bewaren dan het huidige dagrecord. Zo verlies je niets, ook niet
+     als je vergeet op "Opslaan" te drukken of de app plots sluit.
+     ========================================================== */
+
+  const autoStatus = $('#autosave-status');
+
+  // Toon een discrete status ('Bewaren…', 'Opgeslagen ✓' of '').
+  function setAutoStatus(text, saved) {
+    if (!autoStatus) return;
+    autoStatus.textContent = text;
+    autoStatus.classList.toggle('saved', !!saved);
+  }
+
+  // Bewaar meteen (en werk zo nodig het overzicht bij).
+  function doAutoSave() {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = null;
+    if (!currentDate) return;
+    Store.saveEntry(readFormToEntry(currentDate));
+    setAutoStatus('Opgeslagen ✓', true);
+    // Als de bewaarde dag in de nu getoonde overzichtsmaand valt,
+    // houden we het overzicht up-to-date.
+    const y = parseInt(currentDate.slice(0, 4), 10);
+    const m = parseInt(currentDate.slice(5, 7), 10) - 1;
+    if (y === overviewYear && m === overviewMonth) renderOverview();
+  }
+
+  // Plan een autosave in (wordt bij elke wijziging opnieuw uitgesteld).
+  function scheduleAutoSave() {
+    if (isLoading) return;             // niet bewaren tijdens het laden
+    setAutoStatus('Bewaren…', false);
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(doAutoSave, 700);
+  }
+
+  // Voer een nog wachtende autosave onmiddellijk uit (bv. voor je van
+  // datum wisselt of de app sluit) zodat er niets verloren gaat.
+  function flushAutoSave() {
+    if (autoSaveTimer !== null) doAutoSave();
+  }
+
+  // Elke wijziging in het formulier plant een autosave in.
+  // 'input' vangt sliders, tekst, getallen en notities;
+  // 'change' vangt schakelaars, keuzelijsten en tijd-velden.
+  $('#entry-form').addEventListener('input', scheduleAutoSave);
+  $('#entry-form').addEventListener('change', scheduleAutoSave);
+
+  // Bewaar ook nog als de app naar de achtergrond gaat of sluit.
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') flushAutoSave();
+  });
+  window.addEventListener('pagehide', flushAutoSave);
+
   // --- Datumnavigatie ---
   function setDate(date) {
     if (!date) return;                 // validatie: datum mag niet leeg zijn
+    flushAutoSave();                   // hangende wijzigingen van de vorige datum bewaren
     currentDate = date;
     dateInput.value = date;
+    isLoading = true;                  // tijdens laden geen autosave uitlokken
     loadEntryIntoForm(date);
+    isLoading = false;
+    setAutoStatus('', false);          // status leegmaken bij een nieuwe dag
   }
 
   function shiftDate(days) {

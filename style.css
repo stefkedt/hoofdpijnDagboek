@@ -332,6 +332,23 @@ button { font-family: inherit; }
 /* Opslaan-balk onderaan een formulier */
 .save-bar { padding: 4px 0 8px; }
 
+/* Autosave-status: discreet, boven de knop */
+.autosave-status {
+  min-height: 20px;
+  text-align: center;
+  font-size: .9rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+  transition: color .2s;
+}
+.autosave-status.saved { color: var(--teal); }
+.autosave-hint {
+  text-align: center;
+  margin: 8px 0 0;
+  font-size: .82rem;
+}
+
 .btn-grid { display: flex; gap: 10px; flex-wrap: wrap; }
 .danger-zone .hint { margin-top: 0; }
 .hint { color: var(--text-muted); font-size: .92rem; margin: 0 0 12px; }

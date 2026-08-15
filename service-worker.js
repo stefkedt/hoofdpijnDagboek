@@ -10,7 +10,7 @@
        caches worden dan automatisch opgeruimd.
    ============================================================ */
 
-const CACHE_NAME = 'hoofdpijndagboek-v3';
+const CACHE_NAME = 'hoofdpijndagboek-v4';
 
 // Alle bestanden die offline beschikbaar moeten zijn.
 const ASSETS = [
