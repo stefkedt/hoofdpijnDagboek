@@ -45,29 +45,50 @@ const PDFExport = (function () {
     });
   }
 
-  // Teken een lijngrafiek van de hoofdpijnscores op een tijdelijk canvas
-  // en geef een PNG-dataURL terug (voor op pagina 2).
-  // Geeft null terug als Chart.js niet beschikbaar is.
-  function renderChartImage(year, month, entries) {
-    if (typeof Chart === 'undefined' || typeof Charts === 'undefined') return null;
+  // Chart.js wist het canvas bij elke tekenbeurt, dus een vooraf getekende
+  // witte achtergrond verdwijnt. Deze plugin tekent vóór alles telkens een
+  // witte rechthoek, zodat de grafiek in de PDF een WITTE achtergrond heeft
+  // (anders wordt de transparante achtergrond in JPEG zwart).
+  const WHITE_BG = {
+    id: 'whiteBg',
+    beforeDraw: function (chart) {
+      const c = chart.ctx;
+      c.save();
+      c.globalCompositeOperation = 'destination-over';
+      c.fillStyle = '#ffffff';
+      c.fillRect(0, 0, chart.width, chart.height);
+      c.restore();
+    }
+  };
 
-    // Tijdelijk, onzichtbaar canvas met witte achtergrond (voor in de PDF).
+  // Maak een tijdelijk canvas van vaste grootte (voor scherpe beelden in de PDF).
+  function newCanvas() {
     const canvas = document.createElement('canvas');
     canvas.width = 900;
     canvas.height = 420;
-    const ctx = canvas.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    return canvas;
+  }
 
+  // Daglabels 1..laatste dag van de maand.
+  function monthDayLabels(year, month) {
     const labels = [];
     const days = new Date(year, month + 1, 0).getDate();
     for (let d = 1; d <= days; d++) labels.push(String(d));
-    const s = Charts.buildSeries(year, month, entries);
+    return labels;
+  }
 
-    // Zelfde kleuren als in het overzicht (VM blauw, NM amber, Avond paars).
+  // Grafiek 1 (PDF): hoofdpijn per dag, gegroepeerde staven VM/NM/Avond.
+  // Geeft een JPEG-dataURL (witte achtergrond) of null.
+  function renderChartImage(year, month, entries) {
+    if (typeof Chart === 'undefined' || typeof Charts === 'undefined') return null;
+    const canvas = newCanvas();
+    const labels = monthDayLabels(year, month);
+    const s = Charts.buildSeries(year, month, entries);
     const group = { categoryPercentage: 0.8, barPercentage: 0.95 };
-    const chart = new Chart(ctx, {
+
+    const chart = new Chart(canvas.getContext('2d'), {
       type: 'bar',
+      plugins: [WHITE_BG],
       data: {
         labels: labels,
         datasets: [
@@ -78,7 +99,7 @@ const PDFExport = (function () {
       },
       options: {
         responsive: false,
-        animation: false,               // meteen klaar, geen animatie
+        animation: false,
         plugins: { legend: { labels: { color: '#0f172a' } } },
         scales: {
           x: { ticks: { color: '#334155' }, grid: { color: '#e2e8f0' } },
@@ -87,9 +108,50 @@ const PDFExport = (function () {
       }
     });
 
-    // JPEG (met witte achtergrond) houdt de PDF klein genoeg om te delen/mailen.
     const url = canvas.toDataURL('image/jpeg', 0.92);
-    chart.destroy(); // opruimen
+    chart.destroy();
+    return url;
+  }
+
+  // Grafiek 2 (PDF): medicatie-innames per dag, gestapeld PER SOORT,
+  // met een legende zodat je ziet WELKE medicatie genomen is.
+  // Geeft een JPEG-dataURL (witte achtergrond) of null.
+  function renderMedChartImage(year, month, entries) {
+    if (typeof Chart === 'undefined' || typeof Charts === 'undefined') return null;
+    const canvas = newCanvas();
+    const labels = monthDayLabels(year, month);
+    const bd = Charts.buildMedBreakdown(year, month, entries);
+    const colors = Charts.medColorList();
+
+    // Hoogste dagtotaal (gestapeld), minimum 3.
+    let maxMed = 3;
+    for (let i = 0; i < labels.length; i++) {
+      let tot = 0;
+      bd.datasets.forEach(function (d) { tot += (d.data[i] || 0); });
+      if (tot > maxMed) maxMed = tot;
+    }
+
+    const datasets = bd.datasets.map(function (d, idx) {
+      return { label: d.name, data: d.data, backgroundColor: colors[idx % colors.length], stack: 'med' };
+    });
+
+    const chart = new Chart(canvas.getContext('2d'), {
+      type: 'bar',
+      plugins: [WHITE_BG],
+      data: { labels: labels, datasets: datasets },
+      options: {
+        responsive: false,
+        animation: false,
+        plugins: { legend: { labels: { color: '#0f172a' } } },
+        scales: {
+          x: { stacked: true, ticks: { color: '#334155' }, grid: { color: '#e2e8f0' } },
+          y: { stacked: true, beginAtZero: true, max: maxMed, ticks: { color: '#334155', stepSize: 1 }, grid: { color: '#e2e8f0' } }
+        }
+      }
+    });
+
+    const url = canvas.toDataURL('image/jpeg', 0.92);
+    chart.destroy();
     return url;
   }
 
@@ -176,27 +238,57 @@ const PDFExport = (function () {
       margin: { left: marginX, right: marginX }
     });
 
-    /* --- Pagina 2: grafiek --- */
+    /* --- Pagina 2: grafieken (hoofdpijn + medicatie) --- */
     const chartImg = renderChartImage(year, month, entries);
+    const medImg = renderMedChartImage(year, month, entries);
     doc.addPage();
     doc.setFillColor(TEAL[0], TEAL[1], TEAL[2]);
     doc.rect(0, 0, pageW, 26, 'F');
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(16);
-    doc.text('Hoofdpijnscores — ' + MONTHS_NL[month] + ' ' + year, marginX, 16);
+    doc.text('Grafieken — ' + MONTHS_NL[month] + ' ' + year, marginX, 16);
 
+    const imgW = pageW - marginX * 2;
+    const imgH = imgW * (420 / 900);   // verhouding van het canvas behouden
+    let y2 = 36;
+
+    // Grafiek 1: hoofdpijn per dag
     doc.setTextColor(DARK[0], DARK[1], DARK[2]);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.text('Hoofdpijn per dag (VM / NM / Avond)', marginX, y2);
+    y2 += 4;
     if (chartImg) {
-      const imgW = pageW - marginX * 2;
-      const imgH = imgW * (420 / 900); // verhouding van het canvas behouden
-      doc.addImage(chartImg, 'JPEG', marginX, 36, imgW, imgH);
+      doc.addImage(chartImg, 'JPEG', marginX, y2, imgW, imgH);
+      y2 += imgH;
+      doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
       doc.setTextColor(100, 116, 139);
-      doc.text('Per dag: VM (blauw) · NM (amber) · Avond/Nacht (paars) — schaal 0 t.e.m. 10', marginX, 36 + imgH + 8);
+      doc.text('VM (blauw) · NM (amber) · Avond/Nacht (paars) — schaal 0 t.e.m. 10', marginX, y2 + 6);
+      y2 += 16;
     } else {
       doc.setFontSize(11);
-      doc.text('Grafiek kon niet gegenereerd worden.', marginX, 40);
+      doc.text('Grafiek kon niet gegenereerd worden.', marginX, y2 + 6);
+      y2 += 16;
+    }
+
+    // Grafiek 2: medicatie-innames per soort
+    doc.setTextColor(DARK[0], DARK[1], DARK[2]);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(12);
+    doc.text('Medicatie-innames per dag (per soort)', marginX, y2);
+    y2 += 4;
+    if (medImg) {
+      doc.addImage(medImg, 'JPEG', marginX, y2, imgW, imgH);
+      y2 += imgH;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(9);
+      doc.setTextColor(100, 116, 139);
+      doc.text('Elke kleur is een medicatiesoort (zie legende) — gestapeld per dag.', marginX, y2 + 6);
+    } else {
+      doc.setFontSize(11);
+      doc.text('Grafiek kon niet gegenereerd worden.', marginX, y2 + 6);
     }
 
     /* --- Opslaan --- */

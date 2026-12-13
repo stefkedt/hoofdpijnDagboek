@@ -114,28 +114,81 @@ const Charts = (function () {
     });
   }
 
-  /* ---------- Grafiek 2: medicatie-innames ---------- */
+  // Vaste kleuren per medicatiesoort (één kleur per vaste medicatie,
+  // plus een grijze voor 'Andere'). Zo zie je in de grafiek welke
+  // medicatie op welke dag genomen is.
+  function medColorList() {
+    return ['#0d9488', '#f59e0b', '#6366f1', '#ec4899', '#22c55e', '#94a3b8'];
+  }
+
+  // Splits de medicatie-innames per dag op PER SOORT.
+  // Geeft { datasets: [{ name, data: [per dag het aantal innames] }, ...] }.
+  // De namen komen uit de instellingen (de 5 vaste medicaties); innames
+  // van een niet-geconfigureerde soort komen onder 'Andere'.
+  function buildMedBreakdown(year, month, entries) {
+    const days = new Date(year, month + 1, 0).getDate();
+    const names = (Store.getSettings().medications || []).filter(function (n) { return n; });
+    const counts = {};
+    names.forEach(function (n) { counts[n] = new Array(days).fill(0); });
+    const other = new Array(days).fill(0);
+    let hasOther = false;
+
+    entries.forEach(function (e) {
+      const day = parseInt(e.date.slice(8, 10), 10);
+      const i = day - 1;
+      if (i < 0 || i >= days) return;
+      (e.medication || []).forEach(function (m) {
+        if (!m || !m.type) return;
+        if (counts[m.type]) counts[m.type][i]++;
+        else { other[i]++; hasOther = true; }
+      });
+    });
+
+    const datasets = names.map(function (n) { return { name: n, data: counts[n] }; });
+    if (hasOther) datasets.push({ name: 'Andere', data: other });
+    return { datasets: datasets };
+  }
+
+  /* ---------- Grafiek 2: medicatie-innames per soort ----------
+     Gestapelde staafgrafiek: per dag één staaf, opgedeeld in gekleurde
+     stukken per medicatiesoort. De legende toont welke kleur bij welke
+     medicatie hoort.                                                     */
   function renderMedication(canvasId, year, month, entries) {
     const canvas = document.getElementById(canvasId);
     if (!canvas || typeof Chart === 'undefined') return;
     const labels = dayLabels(year, month);
-    const s = buildSeries(year, month, entries);
-    const maxMed = Math.max(3, ...s.medCount); // schaal minstens tot 3
+    const bd = buildMedBreakdown(year, month, entries);
+    const colors = medColorList();
+
+    // Hoogste dagtotaal bepalen (gestapeld), met een minimum van 3.
+    const days = labels.length;
+    let maxMed = 3;
+    for (let i = 0; i < days; i++) {
+      let tot = 0;
+      bd.datasets.forEach(function (d) { tot += (d.data[i] || 0); });
+      if (tot > maxMed) maxMed = tot;
+    }
+
+    const datasets = bd.datasets.map(function (d, idx) {
+      return {
+        label: d.name,
+        data: d.data,
+        backgroundColor: colors[idx % colors.length],
+        borderRadius: 2,
+        stack: 'med'              // alles op dezelfde stapel per dag
+      };
+    });
+
+    const opt = baseOptions(maxMed);
+    opt.scales.x.stacked = true;  // staven per dag stapelen
+    opt.scales.y.stacked = true;
+    opt.scales.y.ticks.stepSize = 1; // hele innames
 
     if (medChart) medChart.destroy();
     medChart = new Chart(canvas.getContext('2d'), {
       type: 'bar',
-      data: {
-        labels: labels,
-        datasets: [{
-          label: 'Innames',
-          data: s.medCount,
-          backgroundColor: cssVar('--teal'),
-          borderRadius: 4,
-          maxBarThickness: 18
-        }]
-      },
-      options: baseOptions(maxMed)
+      data: { labels: labels, datasets: datasets },
+      options: opt
     });
   }
 
@@ -151,5 +204,5 @@ const Charts = (function () {
     if (medChart) { medChart.destroy(); medChart = null; }
   }
 
-  return { renderAll, renderPain, renderMedication, destroy, buildSeries };
+  return { renderAll, renderPain, renderMedication, destroy, buildSeries, buildMedBreakdown, medColorList };
 })();
