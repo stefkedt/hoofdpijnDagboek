@@ -16,6 +16,15 @@ const Charts = (function () {
   let painChart = null;
   let medChart = null;
 
+  // Vaste kleuren voor de drie dagdelen (duidelijk van elkaar te onderscheiden;
+  // bewust GEEN groen/oranje/rood, zodat de kleur het dagdeel aanduidt en niet
+  // verward wordt met de ernst). Deze kleuren werken in licht én donker thema.
+  const PART_COLORS = {
+    morning: '#0ea5e9',   // VM  — hemelsblauw
+    afternoon: '#f59e0b', // NM  — amber
+    evening: '#8b5cf6'    // Avond/Nacht — paars
+  };
+
   // Lees een CSS-kleur uit de huidige thema-variabelen.
   function cssVar(name) {
     return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -73,25 +82,32 @@ const Charts = (function () {
     };
   }
 
-  /* ---------- Grafiek 1: hoofdpijnscores ---------- */
+  /* ---------- Grafiek 1: hoofdpijnscores ----------
+     Gegroepeerde staafgrafiek: per dag staan VM, NM en Avond/Nacht als
+     drie staafjes naast elkaar. Zo zie je per dag meteen het verloop
+     binnen de dag (de evolutie VM -> NM -> Avond).                      */
   function renderPain(canvasId, year, month, entries) {
     const canvas = document.getElementById(canvasId);
     if (!canvas || typeof Chart === 'undefined') return;
     const labels = dayLabels(year, month);
     const s = buildSeries(year, month, entries);
 
+    // De drie staafjes van één dag dicht bij elkaar, met een duidelijke
+    // tussenruimte tot de volgende dag.
+    const group = { categoryPercentage: 0.8, barPercentage: 0.95 };
+
     if (painChart) painChart.destroy();
     painChart = new Chart(canvas.getContext('2d'), {
-      type: 'line',
+      type: 'bar',
       data: {
         labels: labels,
         datasets: [
-          { label: 'VM', data: s.morning, borderColor: cssVar('--sev-ok'),
-            backgroundColor: cssVar('--sev-ok'), tension: .3, spanGaps: true, pointRadius: 3 },
-          { label: 'NM', data: s.afternoon, borderColor: cssVar('--sev-mid'),
-            backgroundColor: cssVar('--sev-mid'), tension: .3, spanGaps: true, pointRadius: 3 },
-          { label: 'Avond/Nacht', data: s.evening, borderColor: cssVar('--sev-high'),
-            backgroundColor: cssVar('--sev-high'), tension: .3, spanGaps: true, pointRadius: 3 }
+          Object.assign({ label: 'VM', data: s.morning,
+            backgroundColor: PART_COLORS.morning, borderRadius: 2 }, group),
+          Object.assign({ label: 'NM', data: s.afternoon,
+            backgroundColor: PART_COLORS.afternoon, borderRadius: 2 }, group),
+          Object.assign({ label: 'Avond/Nacht', data: s.evening,
+            backgroundColor: PART_COLORS.evening, borderRadius: 2 }, group)
         ]
       },
       options: baseOptions(10)

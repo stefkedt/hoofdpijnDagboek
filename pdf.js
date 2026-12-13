@@ -64,14 +64,16 @@ const PDFExport = (function () {
     for (let d = 1; d <= days; d++) labels.push(String(d));
     const s = Charts.buildSeries(year, month, entries);
 
+    // Zelfde kleuren als in het overzicht (VM blauw, NM amber, Avond paars).
+    const group = { categoryPercentage: 0.8, barPercentage: 0.95 };
     const chart = new Chart(ctx, {
-      type: 'line',
+      type: 'bar',
       data: {
         labels: labels,
         datasets: [
-          { label: 'VM', data: s.morning, borderColor: '#16a34a', backgroundColor: '#16a34a', spanGaps: true, tension: .3 },
-          { label: 'NM', data: s.afternoon, borderColor: '#f59e0b', backgroundColor: '#f59e0b', spanGaps: true, tension: .3 },
-          { label: 'Avond/Nacht', data: s.evening, borderColor: '#dc2626', backgroundColor: '#dc2626', spanGaps: true, tension: .3 }
+          Object.assign({ label: 'VM', data: s.morning, backgroundColor: '#0ea5e9' }, group),
+          Object.assign({ label: 'NM', data: s.afternoon, backgroundColor: '#f59e0b' }, group),
+          Object.assign({ label: 'Avond/Nacht', data: s.evening, backgroundColor: '#8b5cf6' }, group)
         ]
       },
       options: {
@@ -191,7 +193,7 @@ const PDFExport = (function () {
       doc.addImage(chartImg, 'JPEG', marginX, 36, imgW, imgH);
       doc.setFontSize(9);
       doc.setTextColor(100, 116, 139);
-      doc.text('VM (groen) · NM (oranje) · Avond/Nacht (rood) — schaal 0 t.e.m. 10', marginX, 36 + imgH + 8);
+      doc.text('Per dag: VM (blauw) · NM (amber) · Avond/Nacht (paars) — schaal 0 t.e.m. 10', marginX, 36 + imgH + 8);
     } else {
       doc.setFontSize(11);
       doc.text('Grafiek kon niet gegenereerd worden.', marginX, 40);
